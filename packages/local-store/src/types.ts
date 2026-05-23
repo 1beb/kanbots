@@ -338,7 +338,7 @@ export interface AutopilotSession {
   planningSlots?: AutopilotPlanningSlot[];
 }
 
-export type ProviderId = 'claude-code' | 'codex-cli';
+export type ProviderId = 'claude-code' | 'codex-cli' | 'opencode-cli';
 export type ProviderKeyEncryption = 'safe' | 'plain';
 
 export interface ProviderConfig {

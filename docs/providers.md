@@ -13,8 +13,9 @@ the chat panel and a few drafting/analysis flows.
 | --- | --- | --- |
 | **Claude Code subscription** | Runs agents through your existing Claude Code session. The default; best for agentic runs. | `claude /login` once. Kanbots inherits your CLI session. |
 | **Codex CLI (OpenAI)** | Runs agent tasks through OpenAI's `codex` CLI. Requires `codex` on `PATH`. | Click **Sign in with codex** (spawns `codex login` and opens auth.openai.com), or set `OPENAI_API_KEY` in your environment. |
+| **opencode** | Runs agent tasks through the provider-agnostic `opencode` CLI. Requires `opencode` on `PATH`. Pick a curated `opencode-go/*` model or type any `provider/model`. | Click **Sign in with opencode** (spawns `opencode providers login`). See [opencode.md](opencode.md). |
 
-Per dispatch you can route to either — when you set the assignee to
+Per dispatch you can route to any of them — when you set the assignee to
 `claude (auto)`, kanbots uses whichever CLI is enabled and signed in.
 
 > Even when Codex is your default, **issue drafting and Sentry
@@ -30,6 +31,8 @@ provider IDs in the codebase:
 | `id` | Vendor | Use |
 | --- | --- | --- |
 | `claude-code` | Anthropic via `claude` CLI | Agents + chat |
+| `codex-cli` | OpenAI via `codex` CLI | Agents (Codex) |
+| `opencode-cli` | Provider-agnostic via `opencode` CLI | Agents (opencode) |
 | `openai` | OpenAI API (Codex CLI maps here) | Agents (Codex) + chat |
 | `anthropic` | Anthropic API | Chat |
 | `google` | Gemini API | Chat |

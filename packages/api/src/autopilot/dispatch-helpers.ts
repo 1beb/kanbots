@@ -11,7 +11,7 @@ export interface DispatchAutopilotChildArgs {
   issue: Pick<Issue, 'number' | 'title' | 'body' | 'labels'>;
   threadId: number;
   model?: string;
-  provider?: 'claude-code' | 'codex-cli';
+  provider?: 'claude-code' | 'codex-cli' | 'opencode-cli';
   effort?: AutopilotEffort;
   /** Persona id (not the display name) — recorded on the agent run for
    *  per-persona analytics. */

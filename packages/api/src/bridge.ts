@@ -169,7 +169,7 @@ export interface SentryAnalyzerInput {
 
 export type SentryAnalyzerFn = (input: SentryAnalyzerInput) => Promise<SentrySuggestion>;
 
-export type ProviderId = 'claude-code' | 'codex-cli';
+export type ProviderId = 'claude-code' | 'codex-cli' | 'opencode-cli';
 
 export interface ProviderConfigPayload {
   id: ProviderId;

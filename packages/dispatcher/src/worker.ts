@@ -2,16 +2,21 @@ import { spawn as nodeSpawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { claudeCodeAdapter } from './adapters/claude-code.js';
 import { codexCliAdapter } from './adapters/codex-cli.js';
+import { createOpencodeCliAdapter } from './adapters/opencode-cli.js';
 import type { AgentCliAdapter } from './adapters/types.js';
 import type { SpawnFn } from './composer.js';
 import { computeCostUsd } from './pricing.js';
 import { makeLineSplitter, type StreamEvent } from './stream-parser.js';
 
-export type AgentRunProvider = 'claude-code' | 'codex-cli';
+export type AgentRunProvider = 'claude-code' | 'codex-cli' | 'opencode-cli' | 'opencode-cli';
 
-const ADAPTERS: Partial<Record<AgentRunProvider, AgentCliAdapter>> = {
-  'claude-code': claudeCodeAdapter,
-  'codex-cli': codexCliAdapter,
+// Factories, not instances: most adapters are stateless singletons (returned
+// as-is), but opencode accumulates per-run token usage and so needs a fresh
+// instance per run. The worker resolves a factory once per startAgentRun.
+const ADAPTER_FACTORIES: Partial<Record<AgentRunProvider, () => AgentCliAdapter>> = {
+  'claude-code': () => claudeCodeAdapter,
+  'codex-cli': () => codexCliAdapter,
+  'opencode-cli': createOpencodeCliAdapter,
 };
 
 export interface StartAgentRunOptions {
@@ -39,6 +44,16 @@ export interface StartAgentRunOptions {
    * tool-bridge URL + token to the MCP server.
    */
   env?: Record<string, string>;
+  /**
+   * Idle-timeout guardrail (ms). If the child produces no stdout/stderr for
+   * this long, the run is killed via the normal stop path with
+   * `idleTimedOut: true` on the summary. 0 disables it. Defaults to 0 for
+   * claude/codex (byte-identical to before) and to
+   * `OPENCODE_DEFAULT_IDLE_TIMEOUT_MS` for opencode, whose CLI can hang
+   * indefinitely with no output (opencode#10411 — see spiketest/FINDINGS.md).
+   * Override per-run, or globally via `KANBOTS_OPENCODE_IDLE_TIMEOUT_MS`.
+   */
+  idleTimeoutMs?: number;
 }
 
 export class UnsupportedProviderForAgentRunError extends Error {
@@ -73,6 +88,13 @@ export interface RunSummary {
    */
   stopEscalation: StopEscalation;
   stderr: string;
+  /**
+   * True when the run was terminated by the idle-timeout guardrail (no
+   * stdout/stderr for `idleTimeoutMs`). Distinguishes a hung-CLI kill from a
+   * user-initiated stop. Implies `killedByStop` (the timeout uses the same
+   * kill path).
+   */
+  idleTimedOut: boolean;
 }
 
 export type AgentRunEventName = 'event' | 'close' | 'error';
@@ -93,11 +115,20 @@ export interface AgentRunHandle {
 }
 
 export const DEFAULT_GRACEFUL_TIMEOUT_MS = 10_000;
+// opencode can hang with zero output (opencode#10411). 3 minutes is generous
+// enough not to trip on a single long-running tool call (a slow test run,
+// install, etc.) while still bounding a true hang. Override per-run via
+// `idleTimeoutMs` or globally via env.
+export const OPENCODE_DEFAULT_IDLE_TIMEOUT_MS = (() => {
+  const raw = process.env.KANBOTS_OPENCODE_IDLE_TIMEOUT_MS;
+  const n = raw ? Number(raw) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : 180_000;
+})();
 const IS_WINDOWS = process.platform === 'win32';
 
 export function startAgentRun(opts: StartAgentRunOptions): AgentRunHandle {
   const provider = opts.provider ?? 'claude-code';
-  const adapter = ADAPTERS[provider];
+  const adapter = ADAPTER_FACTORIES[provider]?.();
   if (!adapter) {
     throw new UnsupportedProviderForAgentRunError(provider);
   }
@@ -105,9 +136,13 @@ export function startAgentRun(opts: StartAgentRunOptions): AgentRunHandle {
   const spawnFn = opts.spawn ?? nodeSpawn;
 
   const args = adapter.buildArgs({
-    ...(opts.resumeFromSessionId !== undefined ? { resumeFromSessionId: opts.resumeFromSessionId } : {}),
+    ...(opts.resumeFromSessionId !== undefined
+      ? { resumeFromSessionId: opts.resumeFromSessionId }
+      : {}),
     ...(opts.allowedTools !== undefined ? { allowedTools: opts.allowedTools } : {}),
-    ...(opts.appendSystemPrompt !== undefined ? { appendSystemPrompt: opts.appendSystemPrompt } : {}),
+    ...(opts.appendSystemPrompt !== undefined
+      ? { appendSystemPrompt: opts.appendSystemPrompt }
+      : {}),
     ...(opts.model !== undefined ? { model: opts.model } : {}),
     ...(opts.extraArgs !== undefined ? { extraArgs: opts.extraArgs } : {}),
   });
@@ -140,9 +175,17 @@ export function startAgentRun(opts: StartAgentRunOptions): AgentRunHandle {
   let stderr = '';
   let escalationTimer: NodeJS.Timeout | null = null;
   let settled = false;
+  let idleTimer: NodeJS.Timeout | null = null;
+  let idleTimedOut = false;
+
+  // Idle guardrail: explicit opt wins; otherwise default it on for opencode
+  // only, so claude/codex behavior is byte-identical to before.
+  const idleTimeoutMs =
+    opts.idleTimeoutMs ?? (provider === 'opencode-cli' ? OPENCODE_DEFAULT_IDLE_TIMEOUT_MS : 0);
 
   const splitter = makeLineSplitter();
   child.stdout?.on('data', (chunk: Buffer) => {
+    resetIdle();
     const lines = splitter(chunk.toString('utf8'));
     for (const line of lines) {
       const parsed = adapter.parseLine(line);
@@ -177,6 +220,7 @@ export function startAgentRun(opts: StartAgentRunOptions): AgentRunHandle {
   });
   let rateLimitEmitted = false;
   child.stderr?.on('data', (chunk: Buffer) => {
+    resetIdle();
     const text = chunk.toString('utf8');
     stderr += text;
     if (!rateLimitEmitted && adapter.detectRateLimit) {
@@ -203,11 +247,56 @@ export function startAgentRun(opts: StartAgentRunOptions): AgentRunHandle {
       break;
   }
 
+  // Arm the idle guardrail so a child that never emits anything (a hung
+  // opencode CLI) is still killed. No-op when idleTimeoutMs is 0.
+  resetIdle();
+
   function clearEscalation(): void {
     if (escalationTimer !== null) {
       clearTimeout(escalationTimer);
       escalationTimer = null;
     }
+  }
+
+  function clearIdle(): void {
+    if (idleTimer !== null) {
+      clearTimeout(idleTimer);
+      idleTimer = null;
+    }
+  }
+
+  // (Re)arm the idle guardrail. Called once at spawn and again on every
+  // stdout/stderr chunk, so any output from the child counts as liveness.
+  function resetIdle(): void {
+    if (idleTimeoutMs <= 0 || settled) return;
+    clearIdle();
+    idleTimer = setTimeout(() => {
+      idleTimer = null;
+      if (settled || killedByStop) return;
+      idleTimedOut = true;
+      // Reuse the normal stop path (SIGTERM → graceful → SIGKILL).
+      requestStop({});
+    }, idleTimeoutMs);
+    idleTimer.unref?.();
+  }
+
+  function requestStop(stopOpts: StopOptions): void {
+    if (killedByStop) return;
+    killedByStop = true;
+    clearIdle();
+    const signal = stopOpts.signal ?? 'SIGTERM';
+    const gracefulTimeoutMs = stopOpts.gracefulTimeoutMs ?? DEFAULT_GRACEFUL_TIMEOUT_MS;
+    stopEscalation = signal === 'SIGKILL' ? 'sigkill' : 'sigterm';
+    killTarget(signal);
+    if (settled || signal === 'SIGKILL' || gracefulTimeoutMs <= 0) return;
+    escalationTimer = setTimeout(() => {
+      escalationTimer = null;
+      if (settled) return;
+      stopEscalation = 'sigkill';
+      killTarget('SIGKILL');
+    }, gracefulTimeoutMs);
+    // Don't keep the event loop alive purely for the escalation timer.
+    escalationTimer.unref?.();
   }
 
   // Deliver `signal` to the entire process group on POSIX, falling back to
@@ -253,6 +342,7 @@ export function startAgentRun(opts: StartAgentRunOptions): AgentRunHandle {
       if (settled) return;
       settled = true;
       clearEscalation();
+      clearIdle();
       emitter.emit('error', err);
       const summary: RunSummary = {
         exitCode: null,
@@ -260,6 +350,7 @@ export function startAgentRun(opts: StartAgentRunOptions): AgentRunHandle {
         killedByStop,
         stopEscalation,
         stderr,
+        idleTimedOut,
       };
       emitter.emit('close', summary);
       resolve(summary);
@@ -268,12 +359,14 @@ export function startAgentRun(opts: StartAgentRunOptions): AgentRunHandle {
       if (settled) return;
       settled = true;
       clearEscalation();
+      clearIdle();
       const summary: RunSummary = {
         exitCode: code ?? null,
         result,
         killedByStop,
         stopEscalation,
         stderr,
+        idleTimedOut,
       };
       emitter.emit('close', summary);
       resolve(summary);
@@ -291,23 +384,8 @@ export function startAgentRun(opts: StartAgentRunOptions): AgentRunHandle {
       return handle;
     },
     stop(arg?: StopOptions | NodeJS.Signals): void {
-      if (killedByStop) return;
-      killedByStop = true;
-      const stopOpts: StopOptions =
-        typeof arg === 'string' ? { signal: arg } : (arg ?? {});
-      const signal = stopOpts.signal ?? 'SIGTERM';
-      const gracefulTimeoutMs = stopOpts.gracefulTimeoutMs ?? DEFAULT_GRACEFUL_TIMEOUT_MS;
-      stopEscalation = signal === 'SIGKILL' ? 'sigkill' : 'sigterm';
-      killTarget(signal);
-      if (settled || signal === 'SIGKILL' || gracefulTimeoutMs <= 0) return;
-      escalationTimer = setTimeout(() => {
-        escalationTimer = null;
-        if (settled) return;
-        stopEscalation = 'sigkill';
-        killTarget('SIGKILL');
-      }, gracefulTimeoutMs);
-      // Don't keep the event loop alive purely for the escalation timer.
-      escalationTimer.unref?.();
+      const stopOpts: StopOptions = typeof arg === 'string' ? { signal: arg } : (arg ?? {});
+      requestStop(stopOpts);
     },
     done,
   };

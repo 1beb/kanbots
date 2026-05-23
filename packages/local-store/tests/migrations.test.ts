@@ -64,6 +64,7 @@ describe('migrations', () => {
       '0020_run_analytics',
       '0021_learnings',
       '0022_diff_hunks',
+      '0023_opencode_cli_provider',
     ]);
     store.close();
   });

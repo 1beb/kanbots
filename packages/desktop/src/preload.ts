@@ -132,7 +132,7 @@ const api: KanbotsBridge = {
     prompt: string;
     appendSystemPrompt?: string;
     model?: string;
-    provider?: 'claude-code' | 'codex-cli';
+    provider?: 'claude-code' | 'codex-cli' | 'opencode-cli';
   }) =>
     ipcRenderer.invoke('kanbots:cloud:start-agent-run', args) as Promise<{
       runId: string;

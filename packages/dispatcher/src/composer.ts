@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 
-export type SuggesterProvider = 'claude-code' | 'codex-cli';
+export type SuggesterProvider = 'claude-code' | 'codex-cli' | 'opencode-cli';
 
 export interface DraftIssueInput {
   description: string;

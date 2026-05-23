@@ -1,5 +1,6 @@
 import { claudeCodeAdapter } from './adapters/claude-code.js';
 import { codexCliAdapter } from './adapters/codex-cli.js';
+import { opencodeCliAdapter } from './adapters/opencode-cli.js';
 import type {
   ChatRequest,
   ChatResponse,
@@ -12,6 +13,7 @@ import type {
 const ADAPTERS: Record<ProviderId, ProviderAdapter> = {
   'claude-code': claudeCodeAdapter,
   'codex-cli': codexCliAdapter,
+  'opencode-cli': opencodeCliAdapter,
 };
 
 export function getAdapter(id: ProviderId): ProviderAdapter {

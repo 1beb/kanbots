@@ -1413,7 +1413,7 @@ function registerIpc(): void {
         prompt: string;
         appendSystemPrompt?: string;
         model?: string;
-        provider?: 'claude-code' | 'codex-cli';
+        provider?: 'claude-code' | 'codex-cli' | 'opencode-cli';
       },
     ): Promise<{ runId: string }> => {
       if (activeCloudWorkspace === null) {

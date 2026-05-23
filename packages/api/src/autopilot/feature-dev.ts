@@ -93,7 +93,7 @@ async function runSlot(
   slotIndex: number,
   claimNext: () => Promise<PersonaClaim | null>,
   model: string | undefined,
-  provider: 'claude-code' | 'codex-cli' | undefined,
+  provider: 'claude-code' | 'codex-cli' | 'opencode-cli' | undefined,
   effort: AutopilotEffort | undefined,
   signal: AbortSignal,
 ): Promise<void> {
@@ -175,7 +175,7 @@ async function runOneIteration(
   slotIndex: number,
   persona: AutopilotPersonaSnapshot,
   model: string | undefined,
-  provider: 'claude-code' | 'codex-cli' | undefined,
+  provider: 'claude-code' | 'codex-cli' | 'opencode-cli' | undefined,
   effort: AutopilotEffort | undefined,
   signal: AbortSignal,
 ): Promise<void> {

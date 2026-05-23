@@ -1,7 +1,8 @@
 # Agents
 
 kanbots dispatches one **agent run** per issue, in an isolated git worktree,
-backed by either **Claude Code** (`claude -p`) or **Codex** (`codex exec`).
+backed by **Claude Code** (`claude -p`), **Codex** (`codex exec`), or
+**opencode** (`opencode run`).
 This page describes that lifecycle in detail.
 
 ## What runs
@@ -16,6 +17,7 @@ underneath.
 | --- | --- | --- |
 | Claude Code | `claude -p` | Reuses your `claude /login` credentials. Best default. |
 | Codex | `codex exec` | Requires `codex` on `PATH`. Sign in via "Sign in with codex" or `OPENAI_API_KEY`. Issue drafting and Sentry analysis still run on Claude. |
+| opencode | `opencode run` | Provider-agnostic. Requires `opencode` on `PATH`. Sign in via "Sign in with opencode" (`opencode providers login`). Pick a curated model or type any `provider/model`. Issue drafting and Sentry analysis still run on Claude. See [opencode.md](opencode.md). |
 
 You pick which one to use per dispatch from the **AI providers** modal:
 

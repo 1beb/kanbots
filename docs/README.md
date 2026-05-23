@@ -8,7 +8,7 @@ deeper.
 
 - **[Getting started](getting-started.md)** — install, first run, picking a
   workspace, what gets written to disk.
-- **[Agents](agents.md)** — how Claude Code and Codex runs are
+- **[Agents](agents.md)** — how Claude Code, Codex, and opencode runs are
   dispatched, decision prompts, containment, cost budgets, autopilot,
   parallelism, personas.
 - **[Issues](issues.md)** — local mode vs. GitHub mode, GitHub auth, the
@@ -20,8 +20,11 @@ deeper.
   overrides.
 - **[Architecture](architecture.md)** — package layout, IPC bridge,
   database schema, dependency graph.
-- **[Providers](providers.md)** — picking the agent CLI (Claude Code
-  vs. Codex), API key storage, and the chat panel's HTTP backends.
+- **[Providers](providers.md)** — picking the agent CLI (Claude Code,
+  Codex, opencode), API key storage, and the chat panel's HTTP backends.
+- **[opencode](opencode.md)** — the provider-agnostic opencode CLI:
+  sign-in, model selection (curated + custom), cost tracking, and the
+  hang guardrail.
 
 ## Conventions
 

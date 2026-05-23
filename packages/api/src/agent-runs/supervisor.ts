@@ -277,7 +277,7 @@ export async function createSupervisor(
     if (explicit) return explicit;
     try {
       const def = store.providerSettings.get().defaultProvider;
-      if (def === 'claude-code' || def === 'codex-cli') return def;
+      if (def === 'claude-code' || def === 'codex-cli' || def === 'opencode-cli') return def;
     } catch {
       // settings row may not exist on first run — fall through
     }
@@ -615,13 +615,15 @@ export async function createSupervisor(
           : naturalStatus;
       const exitReason = budgetReason
         ? `interrupted: ${budgetReason}`
-        : summary.killedByStop
-          ? summary.stopEscalation === 'sigkill'
-            ? `stopped by user (SIGKILL after ${stopGracefulTimeoutMs}ms)`
-            : 'stopped by user'
-          : summary.exitCode !== 0
-            ? `exit code ${summary.exitCode ?? 'null'}: ${truncate(summary.stderr, 500)}`
-            : null;
+        : summary.idleTimedOut
+          ? 'killed: no output from agent (possible hang)'
+          : summary.killedByStop
+            ? summary.stopEscalation === 'sigkill'
+              ? `stopped by user (SIGKILL after ${stopGracefulTimeoutMs}ms)`
+              : 'stopped by user'
+            : summary.exitCode !== 0
+              ? `exit code ${summary.exitCode ?? 'null'}: ${truncate(summary.stderr, 500)}`
+              : null;
 
       // Terminal classification recorded for analytics + memory curator.
       // Awaiting-input is non-terminal so we leave success_signal alone there;

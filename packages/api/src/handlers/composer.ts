@@ -25,14 +25,14 @@ export async function draft(
 const suggestSchema = z
   .object({
     personaPrompt: z.string().min(1).max(8_000),
-    provider: z.enum(['claude-code', 'codex-cli']).optional(),
+    provider: z.enum(['claude-code', 'codex-cli', 'opencode-cli']).optional(),
     userNotes: z.string().max(4_000).optional(),
   })
   .strict();
 
 export interface SuggestArgs {
   personaPrompt: string;
-  provider?: 'claude-code' | 'codex-cli';
+  provider?: 'claude-code' | 'codex-cli' | 'opencode-cli';
   userNotes?: string;
 }
 

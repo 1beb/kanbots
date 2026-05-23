@@ -46,6 +46,17 @@ const SPECS: ProviderSpec[] = [
     authHint:
       'Spawns `codex login` and opens auth.openai.com in your browser. You can also set OPENAI_API_KEY in your environment.',
   },
+  {
+    id: 'opencode-cli',
+    name: 'opencode',
+    description:
+      'Run agent tasks through the opencode CLI (provider-agnostic). Requires `opencode` on PATH. Issue drafting and Sentry analysis still run on Claude. Cost is tracked from opencode’s own per-step reporting, including custom models.',
+    externalAuth: true,
+    signupUrl: 'https://opencode.ai',
+    signInLabel: 'Sign in with opencode',
+    authHint:
+      'Spawns `opencode providers login`. Credentials are stored by opencode at ~/.local/share/opencode/auth.json.',
+  },
 ];
 
 // Mirror @kanbots/llm catalogue. Keep in sync.
@@ -58,6 +69,20 @@ const MODELS_BY_PROVIDER: Record<ProviderId, Array<{ id: string; label: string }
   'codex-cli': [
     { id: 'gpt-5', label: 'GPT-5' },
     { id: 'gpt-5-mini', label: 'GPT-5 mini' },
+  ],
+  'opencode-cli': [
+    { id: 'opencode-go/deepseek-v4-flash', label: 'DeepSeek V4 Flash (opencode)' },
+    { id: 'opencode-go/deepseek-v4-pro', label: 'DeepSeek V4 Pro (opencode)' },
+    { id: 'opencode-go/glm-5', label: 'GLM-5 (opencode)' },
+    { id: 'opencode-go/glm-5.1', label: 'GLM-5.1 (opencode)' },
+    { id: 'opencode-go/kimi-k2.5', label: 'Kimi K2.5 (opencode)' },
+    { id: 'opencode-go/kimi-k2.6', label: 'Kimi K2.6 (opencode)' },
+    { id: 'opencode-go/mimo-v2.5', label: 'MiMo V2.5 (opencode)' },
+    { id: 'opencode-go/mimo-v2.5-pro', label: 'MiMo V2.5 Pro (opencode)' },
+    { id: 'opencode-go/minimax-m2.5', label: 'MiniMax M2.5 (opencode)' },
+    { id: 'opencode-go/minimax-m2.7', label: 'MiniMax M2.7 (opencode)' },
+    { id: 'opencode-go/qwen3.5-plus', label: 'Qwen3.5 Plus (opencode)' },
+    { id: 'opencode-go/qwen3.6-plus', label: 'Qwen3.6 Plus (opencode)' },
   ],
 };
 
@@ -94,7 +119,10 @@ export function ProvidersSettingsModal({ onClose }: ProvidersSettingsModalProps)
     e.stopPropagation();
   }
 
-  async function handleSetDefaults(input: { defaultProvider?: ProviderId | null; defaultModel?: string | null }): Promise<void> {
+  async function handleSetDefaults(input: {
+    defaultProvider?: ProviderId | null;
+    defaultModel?: string | null;
+  }): Promise<void> {
     try {
       const next = await api.setProviderDefaults(input);
       setPayload(next);
@@ -114,8 +142,21 @@ export function ProvidersSettingsModal({ onClose }: ProvidersSettingsModalProps)
         <div className="kb-modal-head">
           <h2>AI providers</h2>
           <span className="grow" />
-          <button type="button" className="x-btn" onClick={onClose} aria-label="Close" title="Close">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <button
+            type="button"
+            className="x-btn"
+            onClick={onClose}
+            aria-label="Close"
+            title="Close"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
               <path d="M6 6l12 12M18 6l-12 12" />
             </svg>
           </button>
@@ -133,8 +174,8 @@ export function ProvidersSettingsModal({ onClose }: ProvidersSettingsModalProps)
             <>
               {!payload.anyConfigured ? (
                 <div className="kb-sentry-warn" role="status">
-                  <strong>No providers configured.</strong> Sign in to Claude Code or run
-                  {' '}<code>codex login</code> to enable agent runs.
+                  <strong>No providers configured.</strong> Sign in to Claude Code or run{' '}
+                  <code>codex login</code> to enable agent runs.
                 </div>
               ) : null}
 
@@ -213,10 +254,7 @@ type TestState =
   | { kind: 'ok'; models?: string[] }
   | { kind: 'error'; message: string };
 
-type LoginState =
-  | { kind: 'idle' }
-  | { kind: 'running' }
-  | { kind: 'error'; message: string };
+type LoginState = { kind: 'idle' } | { kind: 'running' } | { kind: 'error'; message: string };
 
 interface SectionProps {
   spec: ProviderSpec;
@@ -225,8 +263,18 @@ interface SectionProps {
 }
 
 function ProviderSection({ spec, config, onChanged }: SectionProps) {
+  // opencode accepts any `provider/model` string, so it gets a free-text
+  // "Custom model" field in addition to the curated dropdown.
+  const supportsCustomModel = spec.id === 'opencode-cli';
+  const curatedModels = MODELS_BY_PROVIDER[spec.id] ?? [];
+  const isCustomValue = (value: string): boolean =>
+    value !== '' && !curatedModels.some((m) => m.id === value);
+
   const [enabled, setEnabled] = useState(config.enabled);
   const [defaultModel, setDefaultModel] = useState(config.defaultModel ?? '');
+  const [customMode, setCustomMode] = useState(
+    supportsCustomModel && isCustomValue(config.defaultModel ?? ''),
+  );
   const [saving, setSaving] = useState(false);
   const [testState, setTestState] = useState<TestState>({ kind: 'idle' });
   const [loginState, setLoginState] = useState<LoginState>({ kind: 'idle' });
@@ -235,6 +283,8 @@ function ProviderSection({ spec, config, onChanged }: SectionProps) {
   useEffect(() => {
     setEnabled(config.enabled);
     setDefaultModel(config.defaultModel ?? '');
+    setCustomMode(supportsCustomModel && isCustomValue(config.defaultModel ?? ''));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.enabled, config.defaultModel]);
 
   const dirty = useMemo(() => {
@@ -264,7 +314,9 @@ function ProviderSection({ spec, config, onChanged }: SectionProps) {
   async function handleTest(): Promise<void> {
     setTestState({ kind: 'running' });
     try {
-      const result: ProviderTestConnectionResult = await api.testProviderConnection({ id: spec.id });
+      const result: ProviderTestConnectionResult = await api.testProviderConnection({
+        id: spec.id,
+      });
       if (result.ok) {
         const out: TestState = { kind: 'ok' };
         if (result.models !== undefined) out.models = result.models;
@@ -319,9 +371,13 @@ function ProviderSection({ spec, config, onChanged }: SectionProps) {
     }
   }
 
-  const models = MODELS_BY_PROVIDER[spec.id] ?? [];
+  const models = curatedModels;
   const signedInLabel =
-    spec.id === 'claude-code' ? '✓ Signed in to Claude Code.' : '✓ codex credentials detected.';
+    spec.id === 'claude-code'
+      ? '✓ Signed in to Claude Code.'
+      : spec.id === 'opencode-cli'
+        ? '✓ opencode credentials detected.'
+        : '✓ codex credentials detected.';
 
   return (
     <section className="kb-provider-section">
@@ -377,8 +433,16 @@ function ProviderSection({ spec, config, onChanged }: SectionProps) {
       <label className="kb-sentry-row">
         <span className="kb-sentry-label">Default model</span>
         <select
-          value={defaultModel}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) => setDefaultModel(e.target.value)}
+          value={customMode ? '__custom__' : defaultModel}
+          onChange={(e: ChangeEvent<HTMLSelectElement>) => {
+            const value = e.target.value;
+            if (value === '__custom__') {
+              setCustomMode(true);
+              return;
+            }
+            setCustomMode(false);
+            setDefaultModel(value);
+          }}
         >
           <option value="">(none)</option>
           {models.map((m) => (
@@ -386,8 +450,21 @@ function ProviderSection({ spec, config, onChanged }: SectionProps) {
               {m.label}
             </option>
           ))}
+          {supportsCustomModel ? <option value="__custom__">Custom model…</option> : null}
         </select>
       </label>
+
+      {customMode ? (
+        <label className="kb-sentry-row">
+          <span className="kb-sentry-label">Custom model</span>
+          <input
+            type="text"
+            value={defaultModel}
+            placeholder="provider/model (e.g. anthropic/claude-sonnet-4-5)"
+            onChange={(e: ChangeEvent<HTMLInputElement>) => setDefaultModel(e.target.value)}
+          />
+        </label>
+      ) : null}
 
       <div className="kb-provider-actions">
         <button
@@ -410,7 +487,11 @@ function ProviderSection({ spec, config, onChanged }: SectionProps) {
 
       {testState.kind === 'ok' ? (
         <div className="kb-sentry-ok">
-          ✓ Connection ok{testState.models && testState.models.length > 0 ? ` — ${testState.models.length} models available` : ''}.
+          ✓ Connection ok
+          {testState.models && testState.models.length > 0
+            ? ` — ${testState.models.length} models available`
+            : ''}
+          .
         </div>
       ) : null}
       {testState.kind === 'error' ? (

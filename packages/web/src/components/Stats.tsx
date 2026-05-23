@@ -289,15 +289,19 @@ function ProviderChip({ provider }: { provider: string }): React.ReactElement {
   const cls =
     provider === 'codex-cli'
       ? 'is-codex'
-      : provider === 'unknown' || provider === ''
-        ? 'is-unknown'
-        : '';
+      : provider === 'opencode-cli'
+        ? 'is-opencode'
+        : provider === 'unknown' || provider === ''
+          ? 'is-unknown'
+          : '';
   const label =
     provider === 'claude-code'
       ? 'Claude'
       : provider === 'codex-cli'
         ? 'Codex'
-        : provider || 'unknown';
+        : provider === 'opencode-cli'
+          ? 'opencode'
+          : provider || 'unknown';
   return <span className={`kb-stats-provider-chip ${cls}`}>{label}</span>;
 }
 
@@ -329,7 +333,14 @@ function RollupTable({ rows }: { rows: PersonaModelRollupRow[] }): React.ReactEl
                 {r.model ?? '—'}
                 {r.provider ? (
                   <span style={{ marginLeft: 6, color: 'var(--ink-4)' }}>
-                    · {r.provider === 'codex-cli' ? 'Codex' : r.provider === 'claude-code' ? 'Claude' : r.provider}
+                    ·{' '}
+                    {r.provider === 'codex-cli'
+                      ? 'Codex'
+                      : r.provider === 'claude-code'
+                        ? 'Claude'
+                        : r.provider === 'opencode-cli'
+                          ? 'opencode'
+                          : r.provider}
                   </span>
                 ) : null}
               </td>

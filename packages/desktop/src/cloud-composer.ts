@@ -37,7 +37,7 @@ const CARD_STATUS_TO_ENTRY_STATUS: Record<CardSummary['status'], SuggestFeatureE
 
 interface SuggestArgs {
   personaPrompt: string;
-  provider?: 'claude-code' | 'codex-cli';
+  provider?: 'claude-code' | 'codex-cli' | 'opencode-cli';
   userNotes?: string;
 }
 

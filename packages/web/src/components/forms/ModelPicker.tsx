@@ -19,11 +19,26 @@ const MODELS: Record<ProviderId, ModelEntry[]> = {
     { id: 'gpt-5', label: 'GPT-5' },
     { id: 'gpt-5-mini', label: 'GPT-5 mini' },
   ],
+  'opencode-cli': [
+    { id: 'opencode-go/deepseek-v4-flash', label: 'DeepSeek V4 Flash (opencode)' },
+    { id: 'opencode-go/deepseek-v4-pro', label: 'DeepSeek V4 Pro (opencode)' },
+    { id: 'opencode-go/glm-5', label: 'GLM-5 (opencode)' },
+    { id: 'opencode-go/glm-5.1', label: 'GLM-5.1 (opencode)' },
+    { id: 'opencode-go/kimi-k2.5', label: 'Kimi K2.5 (opencode)' },
+    { id: 'opencode-go/kimi-k2.6', label: 'Kimi K2.6 (opencode)' },
+    { id: 'opencode-go/mimo-v2.5', label: 'MiMo V2.5 (opencode)' },
+    { id: 'opencode-go/mimo-v2.5-pro', label: 'MiMo V2.5 Pro (opencode)' },
+    { id: 'opencode-go/minimax-m2.5', label: 'MiniMax M2.5 (opencode)' },
+    { id: 'opencode-go/minimax-m2.7', label: 'MiniMax M2.7 (opencode)' },
+    { id: 'opencode-go/qwen3.5-plus', label: 'Qwen3.5 Plus (opencode)' },
+    { id: 'opencode-go/qwen3.6-plus', label: 'Qwen3.6 Plus (opencode)' },
+  ],
 };
 
 const PROVIDER_LABELS: Record<ProviderId, string> = {
   'claude-code': 'Claude Code',
   'codex-cli': 'Codex CLI',
+  'opencode-cli': 'opencode',
 };
 
 export interface ModelPickerValue {
@@ -36,9 +51,10 @@ export interface ModelPickerProps {
   onChange: (next: ModelPickerValue) => void;
   className?: string;
   /**
-   * If true, only providers that support agent runs are shown. Both
-   * `claude-code` and `codex-cli` qualify, so this is currently a no-op
-   * filter — kept on the API for parity with chat-only futures.
+   * If true, only providers that support agent runs are shown.
+   * `claude-code`, `codex-cli`, and `opencode-cli` all qualify, so this is
+   * currently a no-op filter — kept on the API for parity with chat-only
+   * futures.
    */
   agentRunsOnly?: boolean;
 }
@@ -50,7 +66,11 @@ export function ModelPicker({ value, onChange, className, agentRunsOnly }: Model
     if (!providers) return [] as Array<{ provider: ProviderId; models: ModelEntry[] }>;
     return providers.providers
       .filter((p) => p.enabled && p.hasKey)
-      .filter((p) => (agentRunsOnly ? p.id === 'claude-code' || p.id === 'codex-cli' : true))
+      .filter((p) =>
+        agentRunsOnly
+          ? p.id === 'claude-code' || p.id === 'codex-cli' || p.id === 'opencode-cli'
+          : true,
+      )
       .map((p) => ({ provider: p.id, models: MODELS[p.id] ?? [] }));
   }, [providers, agentRunsOnly]);
 

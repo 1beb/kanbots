@@ -23,7 +23,7 @@ export interface ProvidersHandlerDeps {
   providers: ProvidersRuntime;
 }
 
-const PROVIDER_ID_SCHEMA = z.enum(['claude-code', 'codex-cli']);
+const PROVIDER_ID_SCHEMA = z.enum(['claude-code', 'codex-cli', 'opencode-cli']);
 
 const saveSchema = z
   .object({
@@ -59,15 +59,17 @@ export async function save(
   const parsed = parseArgs(saveSchema, args);
   const id = parsed.id as ProviderId;
 
-  // Both supported providers manage their own credentials externally:
-  // claude-code via OAuth, codex-cli via `codex login` / OPENAI_API_KEY.
-  // The app never stores API keys.
+  // Every supported provider manages its own credentials externally:
+  // claude-code via OAuth, codex-cli via `codex login` / OPENAI_API_KEY,
+  // opencode-cli via `opencode providers login`. The app never stores keys.
   if (parsed.apiKey !== undefined && parsed.apiKey !== null && parsed.apiKey !== '') {
     throw badRequest(
       `${id} does not accept an API key here. ${
         id === 'claude-code'
           ? 'Sign in via the desktop app.'
-          : 'Use `codex login` or set OPENAI_API_KEY in your environment.'
+          : id === 'opencode-cli'
+            ? 'Use `opencode providers login`.'
+            : 'Use `codex login` or set OPENAI_API_KEY in your environment.'
       }`,
     );
   }
@@ -133,7 +135,9 @@ function readPayload(deps: ProvidersHandlerDeps): ProvidersPayload {
     hasKey:
       row.id === 'claude-code'
         ? deps.providers.hasClaudeCodeCredentials()
-        : hasCodexCliCredentials(),
+        : row.id === 'opencode-cli'
+          ? hasOpencodeCliCredentials()
+          : hasCodexCliCredentials(),
     defaultModel: row.defaultModel,
     keyEncryption: row.keyEncryption,
     lastValidatedAt: row.lastValidatedAt,
@@ -164,6 +168,14 @@ function hasCodexCliCredentials(): boolean {
   const home = process.env.HOME ?? process.env.USERPROFILE ?? '';
   if (home && existsSync(`${home}/.codex/auth.json`)) return true;
   if (process.env.OPENAI_API_KEY) return true;
+  return false;
+}
+
+function hasOpencodeCliCredentials(): boolean {
+  // opencode finds its own auth — `opencode providers login` writes
+  // ~/.local/share/opencode/auth.json. The app never stores these keys.
+  const home = process.env.HOME ?? process.env.USERPROFILE ?? '';
+  if (home && existsSync(`${home}/.local/share/opencode/auth.json`)) return true;
   return false;
 }
 

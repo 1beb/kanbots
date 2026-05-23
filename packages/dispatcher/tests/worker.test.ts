@@ -163,4 +163,41 @@ describe('startAgentRun', () => {
     await handle.done;
     expect(collected.map((e) => e.kind)).toEqual(['text', 'result']);
   });
+
+  it('kills a child that produces no output for idleTimeoutMs (hang guardrail)', async () => {
+    const fake = makeFakeSpawn({ hangs: true });
+    const handle = startAgentRun({
+      cwd: '/wt',
+      prompt: 'p',
+      spawn: fake.fn,
+      idleTimeoutMs: 30,
+    });
+    const summary = await handle.done;
+    expect(summary.idleTimedOut).toBe(true);
+    expect(summary.killedByStop).toBe(true);
+    expect(fake.killSignals).toContain('SIGTERM');
+  });
+
+  it('does not idle-kill when output keeps arriving', async () => {
+    const fake = makeFakeSpawn({ stdout: RESULT + '\n' });
+    const handle = startAgentRun({
+      cwd: '/wt',
+      prompt: 'p',
+      spawn: fake.fn,
+      idleTimeoutMs: 1_000,
+    });
+    const summary = await handle.done;
+    expect(summary.idleTimedOut).toBe(false);
+    expect(summary.result?.text).toBe('all done');
+  });
+
+  it('defaults the idle guardrail off for claude', async () => {
+    // claude is the default provider; a normal run completes with the
+    // guardrail disabled (idleTimedOut false) and no kill.
+    const fake = makeFakeSpawn({ stdout: RESULT + '\n' });
+    const handle = startAgentRun({ cwd: '/wt', prompt: 'p', spawn: fake.fn });
+    const summary = await handle.done;
+    expect(summary.idleTimedOut).toBe(false);
+    expect(fake.killSignals).toHaveLength(0);
+  });
 });

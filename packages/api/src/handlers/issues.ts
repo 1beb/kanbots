@@ -65,7 +65,7 @@ const addCommentSchema = z
   })
   .strict();
 
-const PROVIDER_ENUM = z.enum(['claude-code', 'codex-cli']);
+const PROVIDER_ENUM = z.enum(['claude-code', 'codex-cli', 'opencode-cli']);
 
 const postMessageSchema = z
   .object({
@@ -126,7 +126,7 @@ export interface PostMessageArgs {
   body: string;
   dispatch?: boolean;
   model?: string;
-  provider?: 'claude-code' | 'codex-cli';
+  provider?: 'claude-code' | 'codex-cli' | 'opencode-cli';
   appendSystemPrompt?: string;
 }
 
@@ -138,7 +138,7 @@ export interface DispatchArgs {
   number: number;
   fromStatus: StatusKey | null;
   model?: string;
-  provider?: 'claude-code' | 'codex-cli';
+  provider?: 'claude-code' | 'codex-cli' | 'opencode-cli';
 }
 
 export async function list(

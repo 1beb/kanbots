@@ -38,6 +38,8 @@ function makeFakeHandle(pid = 1234): FakeHandle {
         killedByStop: opts?.killedByStop ?? false,
         stderr: '',
         result: null,
+        stopEscalation: null,
+        idleTimedOut: false,
       };
       emitter.emit('close', summary);
       resolveDone(summary);

@@ -6,7 +6,7 @@ import type {
   ProviderSettings,
 } from '../types.js';
 
-const PROVIDER_IDS: readonly ProviderId[] = ['claude-code', 'codex-cli'];
+const PROVIDER_IDS: readonly ProviderId[] = ['claude-code', 'codex-cli', 'opencode-cli'];
 
 interface ProviderConfigRow {
   id: string;

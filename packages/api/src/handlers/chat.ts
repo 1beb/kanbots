@@ -14,6 +14,7 @@ import type { HandlerDeps } from './types.js';
 const KNOWN_PROVIDERS: ReadonlySet<AgentRunProvider> = new Set([
   'claude-code',
   'codex-cli',
+  'opencode-cli',
 ]);
 
 function resolveChatProvider(
@@ -65,7 +66,7 @@ const deleteSchema = z
   })
   .strict();
 
-const PROVIDER_ENUM = z.enum(['claude-code', 'codex-cli']);
+const PROVIDER_ENUM = z.enum(['claude-code', 'codex-cli', 'opencode-cli']);
 
 const postMessageSchema = z
   .object({
@@ -187,7 +188,7 @@ export async function postMessage(
     body: string;
     dispatch?: boolean;
     model?: string;
-    provider?: 'claude-code' | 'codex-cli';
+    provider?: 'claude-code' | 'codex-cli' | 'opencode-cli';
     appendSystemPrompt?: string;
   },
 ): Promise<ChatPostMessageResult> {

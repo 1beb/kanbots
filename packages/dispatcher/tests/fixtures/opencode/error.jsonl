@@ -1,0 +1,2 @@
+{"type":"error","timestamp":1779514618241,"sessionID":"ses_1aca9cf5dffei23CzXq5greO2J","error":{"name":"UnknownError","data":{"message":"Model not found: anthropic/claude-sonnet-4-5. Did you mean: claude-sonnet-4-5, claude-sonnet-4-5-20250929, claude-sonnet-4-20250514?"}}}
+{"type":"error","timestamp":1779514618241,"sessionID":"ses_1aca9cf5dffei23CzXq5greO2J","error":{"name":"UnknownError","data":{"message":"Unexpected server error. Check server logs for details.","ref":"err_c42f3c4d"}}}

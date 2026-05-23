@@ -22,9 +22,10 @@ export interface PersonaPickerModalProps {
 const PROVIDER_LABELS: Record<ProviderId, string> = {
   'claude-code': 'Claude',
   'codex-cli': 'Codex',
+  'opencode-cli': 'opencode',
 };
 
-const ALL_PROVIDERS: readonly ProviderId[] = ['claude-code', 'codex-cli'];
+const ALL_PROVIDERS: readonly ProviderId[] = ['claude-code', 'codex-cli', 'opencode-cli'];
 
 export function PersonaPickerModal({
   onClose,
